@@ -1,0 +1,348 @@
+=====================================================================
+ AIG IAM Access RPA - KNOWLEDGE TRANSFER
+ DAY 1 OF 3: THE BIG PICTURE AND THE MAP OF THE CODE
+ Slide content
+=====================================================================
+ Audience : SailPoint onboarding team (technical, non-technical,
+            administrators)
+ Length   : about 60 minutes of slides and 15 minutes of questions
+ How to use: one "SLIDE" block = one slide. "Visual" is a suggestion
+            for the picture or layout on that slide.
+
+
+---------------------------------------------------------------------
+SLIDE 1 - TITLE
+---------------------------------------------------------------------
+ AIG IAM Access RPA
+ Knowledge Transfer - Day 1 of 3
+ The big picture and the map of the code
+
+ Visual: product name, session title, date.
+
+
+---------------------------------------------------------------------
+SLIDE 2 - THE THREE DAYS AT A GLANCE
+---------------------------------------------------------------------
+ Day 1  The big picture and the map of the code       <- today
+ Day 2  How one request travels through the code
+ Day 3  Running, supporting and changing the bot
+
+ Visual: three boxes in a row, Day 1 highlighted.
+
+
+---------------------------------------------------------------------
+SLIDE 3 - TODAY'S GOALS
+---------------------------------------------------------------------
+ By the end of today you can:
+  - Explain in one minute what the bot does
+  - Name the systems the bot talks to
+  - Read the names used inside the code
+  - Find your way around the folders and main files
+  - Know where to look first when you have a question
+
+ Visual: five ticks.
+
+
+---------------------------------------------------------------------
+SLIDE 4 - WHAT THE BOT DOES, IN ONE SENTENCE
+---------------------------------------------------------------------
+ "The bot takes approved SailPoint access requests from ServiceNow,
+  makes the change on the Fujitsu terminal screens the way a person
+  would, and reports the result back."
+
+ It works on two applications:
+  - Fujitsu Mainframe : adds or removes affiliation codes on an
+                        account
+  - Fujitsu RACF      : creates or removes a RACF ID
+
+ It also changes its own service-account password on a schedule.
+
+ Visual: SailPoint logo -> robot -> two terminal screens.
+
+
+---------------------------------------------------------------------
+SLIDE 5 - WHY THE BOT EXISTS
+---------------------------------------------------------------------
+ Before                          With the bot
+ - Typed by hand, screen by      - Same steps every time
+   screen                        - Works around the clock
+ - Slow at busy times            - A screenshot of every step
+ - Easy to mistype a code        - Every action recorded (audit)
+ - Hard to prove what was done   - Ticket closed with a clear comment
+
+ Visual: two columns, "Before" and "With the bot".
+
+
+---------------------------------------------------------------------
+SLIDE 6 - THE SYSTEMS AROUND THE BOT
+---------------------------------------------------------------------
+ SailPoint          where access is requested and approved
+ ServiceNow         carries the request as a catalog task (SCTASK)
+ The bot            runs on a Windows server
+ Fujitsu Mainframe  terminal screens (FINES III)
+ Fujitsu RACF       terminal command line
+ CyberArk           keeps the passwords
+ E-mail (SMTP)      notices to the teams
+ Database           PostgreSQL on Amazon RDS
+ Admin console      web page for administrators
+
+ Visual: the bot in the middle, the other systems around it.
+
+
+---------------------------------------------------------------------
+SLIDE 7 - THE JOURNEY OF ONE REQUEST
+---------------------------------------------------------------------
+ 1  A person asks for access in SailPoint and it is approved
+ 2  SailPoint creates a catalog task (SCTASK) in ServiceNow
+ 3  The bot checks ServiceNow on a schedule and takes the new task
+ 4  The bot checks the ticket; a wrong ticket is refused with a
+    clear reason
+ 5  The bot puts the work in a waiting line and runs it on the
+    terminal, one request at a time
+ 6  The bot reads the result on screen and keeps screenshots
+ 7  The bot closes the ticket with a comment and sends e-mails
+
+ Visual: seven steps from left to right. Day 2 covers each step.
+
+
+---------------------------------------------------------------------
+SLIDE 8 - NAME DECODER: WORDS YOU WILL SEE IN THE CODE
+---------------------------------------------------------------------
+ In the code          Means
+ FINESIII             the Fujitsu Mainframe application
+ TSS                  the Fujitsu RACF application
+ SNOW                 ServiceNow
+ SCTASK               a ServiceNow catalog task (the ticket)
+ Task 0903            mainframe screen to add or remove a code
+ Task 0890            mainframe screen to change a password
+ WSMGR / DSPEMU       the terminal program used for RACF
+ OCR                  reading text from a screenshot
+ Simulator            a practice terminal used for testing
+ Provision            add / create
+ Deprovision          remove
+
+ Visual: a two-column table.
+
+
+---------------------------------------------------------------------
+SLIDE 9 - WHAT RUNS ON THE SERVER
+---------------------------------------------------------------------
+ - The background agent: the bot itself. No window, runs all the
+   time.
+ - The service inside it: the part the console talks to.
+ - The admin console: opened in Edge or Chrome.
+ - The terminal programs: the bot types into them and reads them.
+ - The database: on Amazon RDS, outside the server.
+
+ Good to know: the bot needs a signed-in Windows desktop, because it
+ works on real terminal windows.
+
+ Visual: one server box holding the agent, console and terminals,
+ with an arrow to the database.
+
+
+---------------------------------------------------------------------
+SLIDE 10 - THE TOP-LEVEL FOLDERS
+---------------------------------------------------------------------
+ src/          the bot's logic (the heart)
+ desktop/      the background agent and the admin console
+ config/       settings and wording that change without code
+ scripts/      tools: database set-up, data transfer, test helpers
+ tests/        automated checks
+ docs/         architecture document
+ certs/        certificate for the Amazon RDS connection
+
+ Files at the top:
+ Setup_Prerequisites.ps1, Setup_Database.py   installation
+ run.py                                       start from source
+ requirements*.txt                            the Python packages
+ .env.example                                 sample settings file
+ 00_READ_FIRST.txt, RUN_COMMANDS.txt          how to install and run
+
+ Visual: a folder tree, src highlighted.
+
+
+---------------------------------------------------------------------
+SLIDE 11 - INSIDE src: THE FOUR AREAS
+---------------------------------------------------------------------
+ core/          the foundation: database, logs, retries, screenshots
+ integrations/  the phone lines: ServiceNow and CyberArk
+ modules/       the office: checks, waiting line, e-mails, console,
+                users, audit
+ rpa/           the hands and eyes: terminal steps and screen
+                reading
+
+ Visual: four blocks stacked like a building, core at the bottom.
+
+
+---------------------------------------------------------------------
+SLIDE 12 - src/integrations: TALKING TO OTHER SYSTEMS
+---------------------------------------------------------------------
+ servicenow/
+   connector.py       checks ServiceNow on a schedule
+   client.py          reads and updates ServiceNow records
+   sailpoint.py       reads Fujitsu Mainframe SailPoint tickets  *
+   tss_tickets.py     reads Fujitsu RACF SailPoint tickets       *
+   duplicates.py      spots the same request raised twice
+   writeback.py       closes the ticket with a comment
+   tss_completion.py  RACF completion ticket for the app team
+ cyberark/            fetches passwords from CyberArk
+
+ * The two most important files for the SailPoint team.
+
+ Visual: ServiceNow and CyberArk icons with the files under each.
+
+
+---------------------------------------------------------------------
+SLIDE 13 - src/modules: THE BUSINESS RULES
+---------------------------------------------------------------------
+ intake/               what a valid request looks like
+ queue/                the waiting line: one request at a time,
+                       sent to the right application
+ notifications/        every e-mail, in Japanese and English
+ console/              settings, figures and reports for the console
+ auth/                 console accounts, roles and sign-in
+ audit/                a record of every action that cannot be
+                       changed
+ password_rotation.py  the scheduled service-password change
+
+ Visual: seven small cards.
+
+
+---------------------------------------------------------------------
+SLIDE 14 - src/rpa: THE BOT'S HANDS AND EYES
+---------------------------------------------------------------------
+ executor.py         runs one Fujitsu Mainframe request
+ workflows/          the step lists
+                     provision.py        add a code
+                     deprovision.py      remove a code
+                     service_password.py change the password
+ screens/            moving between screens and reading the result
+                     (layouts.yaml describes each screen)
+ drivers/            how the bot touches the terminal: the real
+                     Windows terminal or the simulator
+ vision/             reading the screen (OCR), known error screens,
+                     hiding passwords in screenshots
+ tss/                everything for Fujitsu RACF
+ terminal_check.py   administrator check: can the bot sign in?
+
+ Visual: a hand (drivers, workflows) and an eye (vision, screens).
+
+
+---------------------------------------------------------------------
+SLIDE 15 - desktop: THE BACKGROUND AGENT AND THE CONSOLE
+---------------------------------------------------------------------
+ app.py           the starting point; picks the run mode
+ agent.py         the background agent (the bot with no window)
+ server.py        the service inside the agent
+ snow_poller.py   runs the ServiceNow checks inside the agent
+ system_api.py    actions on the console's System page
+ vault.py         secrets in the Windows credential store
+ configure.py,
+ deployment.py,
+ selftest.py      set-up and the installation check
+ ui/              the console web pages (index.html, app.js,
+                  app.css)
+
+ Visual: a screenshot of the console Dashboard (test data only).
+
+
+---------------------------------------------------------------------
+SLIDE 16 - config: CHANGING BEHAVIOUR WITHOUT CHANGING CODE
+---------------------------------------------------------------------
+ servicenow.yaml       which tickets to take, states, schedule
+ errors.yaml           known error screens and what to do on each
+ ocr.yaml              words on screen that mean success or failure
+ email_messages.yaml   e-mail wording in Japanese and English
+ notifications.yaml    how the e-mails are set up
+ email_templates/      editable text e-mails (registration,
+                       password, support reports)
+ cyberark.yaml         CyberArk connection
+
+ - Most settings can also be changed on the console Settings page.
+ - Passwords are never kept in these files.
+
+ Visual: a gear icon next to each file.
+
+
+---------------------------------------------------------------------
+SLIDE 17 - WHERE THE DATA LIVES WHILE THE BOT RUNS
+---------------------------------------------------------------------
+ Database tables
+   request_queue         the waiting line and each request's status
+   transaction_history   the result of each finished request
+   app_settings          settings changed on the console
+   app_users, app_roles,
+   app_sessions          console accounts and sign-ins
+   audit_events          the audit trail (separate audit database)
+
+ Outside the database
+   Service log           what the bot did, line by line
+   Evidence              screenshots of each step, passwords blacked
+                         out, plus a text copy of each screen
+   Secrets               CyberArk and the Windows credential store,
+                         never in files or logs
+
+ Visual: a database drum, a log page, a camera, a lock.
+
+
+---------------------------------------------------------------------
+SLIDE 18 - TOOLS, TESTS, DOCUMENTS AND PACKAGES
+---------------------------------------------------------------------
+ scripts/   database set-up on Amazon RDS, data transfer,
+            clearing test data, a practice ServiceNow for testing
+ tests/     unit tests (small pieces) and integration tests (whole
+            flows), run against the simulator
+ Guides     Installation Guide, Administrator Guide, Administrator
+            Runbook
+
+ Two kinds of package
+   Fresh installation package  the complete application for a new
+                               server
+   Client update package       only the changed files; each new one
+                               includes all earlier changes and
+                               replaces the previous one
+
+ Visual: a toolbox, a checklist, a book, two parcels.
+
+
+---------------------------------------------------------------------
+SLIDE 19 - "WHERE DO I LOOK IF...?"
+---------------------------------------------------------------------
+ A SailPoint ticket was refused    integrations/servicenow/
+                                   sailpoint.py or tss_tickets.py
+ A ticket was not picked up        config/servicenow.yaml,
+                                   servicenow/connector.py
+ The closing comment or state      servicenow/writeback.py
+ is wrong
+ E-mail wording                    config/email_messages.yaml
+ The bot stopped on a screen       config/errors.yaml, rpa/screens/
+ Fujitsu Mainframe steps           rpa/workflows/
+ Fujitsu RACF steps                rpa/tss/
+ A console page                    desktop/ui/, modules/console/
+ Who did what, and when            console: Audit trail page
+
+ Visual: a two-column look-up table.
+
+
+---------------------------------------------------------------------
+SLIDE 20 - RECAP AND WHAT IS NEXT
+---------------------------------------------------------------------
+ Today
+  - What the bot does and the systems around it
+  - The names used in the code
+  - The folder map and the main files
+
+ Day 2
+  - Follow one SailPoint ticket from ServiceNow to the closed
+    ticket, file by file
+
+ Visual: the seven-step journey from Slide 7, ready for Day 2.
+
+
+---------------------------------------------------------------------
+SLIDE 21 - QUESTIONS
+---------------------------------------------------------------------
+ Questions?
+
+ The slide file will be shared after the session.
